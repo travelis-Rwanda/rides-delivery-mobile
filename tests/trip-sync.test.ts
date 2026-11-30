@@ -248,3 +248,19 @@ test('a tip too large to record is left alone', () => {
     trips,
   );
 });
+
+test('a request listed as excluded never gets a trip', () => {
+  const n = locked('r1');
+  const trips = {};
+  const payments = { r1: payment('r1', n.lockedFare!) };
+  assert.equal(syncTrips(trips, payments, { r1: n }, new Set(['r1'])), trips);
+  // Other requests are unaffected.
+  const m = locked('r2');
+  const both = syncTrips(
+    {},
+    { ...payments, r2: payment('r2', m.lockedFare!) },
+    { r1: n, r2: m },
+    new Set(['r1']),
+  );
+  assert.deepEqual(Object.keys(both), ['r2']);
+});

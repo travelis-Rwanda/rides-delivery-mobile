@@ -13,6 +13,7 @@ import {
   PageScroll,
 } from '../../components/ui/primitives';
 import { useDelivery } from '../../features/delivery/DeliveryProvider';
+import { shopTrackingStatus } from '../../features/delivery/shopTracking';
 import { formatMoney } from '../../features/delivery/services';
 import { useDriverSession } from '../../features/driver-workspace/DriverSessionProvider';
 import { jobsForDriver } from '../../features/driver-workspace/jobs';
@@ -58,12 +59,17 @@ export default function DriverWorkspaceHome() {
   // A job whose request was cancelled has nothing left to show. Deliveries in
   // progress come first, then the jobs that need a reply.
   const jobs = jobsForDriver(negotiations, driverId)
-    .filter((job) => requests.some((request) => request.id === job.requestId))
+    .filter((job) =>
+      requests.some(
+        (request) =>
+          request.id === job.requestId &&
+          shopTrackingStatus(request) !== 'cancelled',
+      ),
+    )
     .sort(
       (a, b) =>
         Number(inProgress(b.requestId)) - Number(inProgress(a.requestId)),
     );
-
   const needsYou = jobs.filter((job) => job.status === 'your-turn').length;
   const active = jobs.filter((job) => inProgress(job.requestId)).length;
 

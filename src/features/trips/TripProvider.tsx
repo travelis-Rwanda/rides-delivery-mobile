@@ -8,7 +8,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-
+import { useDelivery } from '../delivery/DeliveryProvider';
 import { useNegotiation } from '../negotiation/NegotiationProvider';
 import { usePayments } from '../payments/PaymentProvider';
 import { syncTrips } from './sync';
@@ -46,7 +46,11 @@ export function TripProvider({ children }: PropsWithChildren) {
     loading: negotiationsLoading,
     loadError: negotiationsError,
   } = useNegotiation();
-
+  const {
+    requests,
+    loading: requestsLoading,
+    loadError: requestsError,
+  } = useDelivery();
   const [trips, setTrips] = useState<Archive>({});
   const current = useRef<Archive>({});
   const [loading, setLoading] = useState(true);
@@ -102,10 +106,23 @@ export function TripProvider({ children }: PropsWithChildren) {
       paymentsLoading ||
       paymentsError ||
       negotiationsLoading ||
-      negotiationsError
+      negotiationsError ||
+      requestsLoading ||
+      requestsError
     )
       return;
-    const next = syncTrips(current.current, payments, negotiations);
+    // Shop bookings are tracked by the shop's own flow, not by a trip.
+    const shopBookings = new Set(
+      requests
+        .filter((request) => request.bookingSource === 'shop')
+        .map((request) => request.id),
+    );
+    const next = syncTrips(
+      current.current,
+      payments,
+      negotiations,
+      shopBookings,
+    );
     if (next !== current.current) commit(next).catch(() => {});
   }, [
     payments,
@@ -116,6 +133,9 @@ export function TripProvider({ children }: PropsWithChildren) {
     paymentsError,
     negotiationsLoading,
     negotiationsError,
+    requests,
+    requestsLoading,
+    requestsError,
     commit,
   ]);
 

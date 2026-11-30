@@ -22,14 +22,18 @@ export const tipPaymentId = (requestId: string) => `${requestId}:tip`;
 // every paid request that does not have one yet, records every paid tip, and
 // never touches anything else. It returns the same object when there is
 // nothing to change.
+//
+// Requests listed in `excluded` never get a trip. Shop bookings use the shop's
+// own tracking, so they are excluded to keep a single tracker for each booking.
 export function syncTrips(
   trips: Record<string, Trip>,
   payments: Record<string, Payment>,
   negotiations: Record<string, Negotiation>,
+  excluded: ReadonlySet<string> = new Set(),
 ): Record<string, Trip> {
   let next = trips;
   for (const payment of Object.values(payments)) {
-    if (next[payment.requestId]) continue;
+    if (next[payment.requestId] || excluded.has(payment.requestId)) continue;
     const paid = paidAttempt(payment);
     const negotiation = negotiations[payment.requestId];
     const driverId = lockedDriverId(negotiation);
