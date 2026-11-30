@@ -17,10 +17,12 @@ import { getService } from '../../features/delivery/services';
 import { shopTrackingStatus } from '../../features/delivery/shopTracking';
 import { usePalette } from '../../hooks/usePalette';
 import { PaymentSection } from '../../features/payments/components/PaymentSection';
+import { useTrips } from '../../features/trips/TripProvider';
 
 export default function ConfirmedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { requests, loading } = useDelivery();
+  const { trips } = useTrips();
   const palette = usePalette();
   const request = requests.find((entry) => entry.id === id);
   if (loading)
@@ -123,7 +125,19 @@ export default function ConfirmedScreen() {
           </>
         ) : (
           <>
+            {trips[request.id] && (
+              <Button
+                label="Track delivery"
+                onPress={() =>
+                  router.replace({
+                    pathname: '/track/[id]',
+                    params: { id: request.id },
+                  })
+                }
+              />
+            )}
             <Button
+              secondary={!!trips[request.id]}
               label="View activity"
               onPress={() => router.replace('/activity')}
             />

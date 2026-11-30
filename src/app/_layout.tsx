@@ -15,6 +15,7 @@ import { NegotiationProvider } from '../features/negotiation/NegotiationProvider
 import { MerchantCartProvider } from '../features/merchants/MerchantCartProvider';
 import { PaymentProvider } from '../features/payments/PaymentProvider';
 import { ShopWorkspaceProvider } from '../features/shop-workspace/ShopWorkspaceProvider';
+import { TripProvider } from '../features/trips/TripProvider';
 import { usePalette } from '../hooks/usePalette';
 
 void SplashScreen.preventAutoHideAsync();
@@ -76,22 +77,24 @@ export default function RootLayout() {
         <DeliveryProvider>
           <NegotiationProvider>
             <PaymentProvider>
-              <ShopWorkspaceProvider>
-                <MerchantCartProvider>
-                  <StatusBar style="auto" />
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      // Android's default fade can expose the window between screens.
-                      animation:
-                        Platform.OS === 'android'
-                          ? 'slide_from_right'
-                          : 'default',
-                      contentStyle: { backgroundColor: palette.background },
-                    }}
-                  />
-                </MerchantCartProvider>
-              </ShopWorkspaceProvider>
+              <TripProvider>
+                <ShopWorkspaceProvider>
+                  <MerchantCartProvider>
+                    <StatusBar style="auto" />
+                    <Stack
+                      screenOptions={{
+                        headerShown: false,
+                        // Android's default fade can expose the window between screens.
+                        animation:
+                          Platform.OS === 'android'
+                            ? 'slide_from_right'
+                            : 'default',
+                        contentStyle: { backgroundColor: palette.background },
+                      }}
+                    />
+                  </MerchantCartProvider>
+                </ShopWorkspaceProvider>
+              </TripProvider>
             </PaymentProvider>
           </NegotiationProvider>
         </DeliveryProvider>
