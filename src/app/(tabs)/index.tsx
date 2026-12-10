@@ -7,6 +7,7 @@ import { Brand } from '../../components/ui/Brand';
 import { Icon } from '../../components/ui/Icon';
 import { Page, PageScroll } from '../../components/ui/primitives';
 import { Text } from '../../components/ui/Text';
+import { useAuth } from '../../features/auth/AuthProvider';
 import { ParcelHero } from '../../features/delivery/components/ParcelHero';
 import { ServiceCard } from '../../features/delivery/components/ServiceCard';
 import { useDelivery } from '../../features/delivery/DeliveryProvider';
@@ -15,6 +16,7 @@ import { usePalette } from '../../hooks/usePalette';
 
 export default function DiscoverScreen() {
   const p = usePalette();
+  const { state } = useAuth();
   const { requests } = useDelivery();
   const latest = requests[0];
   return (
@@ -22,14 +24,25 @@ export default function DiscoverScreen() {
       <PageScroll>
         <View className="flex-row items-center justify-between pb-7 pt-4">
           <Brand />
-          <ScrollPressable
-            accessibilityRole="button"
-            accessibilityLabel="Delivery help"
-            onPress={() => router.navigate('/help')}
-            className="h-11 w-11 items-center justify-center rounded-full bg-card"
-          >
-            <Icon name="help" size={21} color={p.foreground} />
-          </ScrollPressable>
+          <View className="flex-row items-center gap-2">
+            <ScrollPressable
+              accessibilityRole="button"
+              onPress={() => router.navigate('/account')}
+              className="min-h-11 justify-center rounded-full bg-card px-4"
+            >
+              <Text className="text-[12px] font-medium text-foreground">
+                Account
+              </Text>
+            </ScrollPressable>
+            <ScrollPressable
+              accessibilityRole="button"
+              accessibilityLabel="Delivery help"
+              onPress={() => router.navigate('/help')}
+              className="h-11 w-11 items-center justify-center rounded-full bg-card"
+            >
+              <Icon name="help" size={21} color={p.foreground} />
+            </ScrollPressable>
+          </View>
         </View>
 
         <View className="mb-6">
@@ -37,7 +50,10 @@ export default function DiscoverScreen() {
             accessibilityRole="header"
             className="text-[30px] font-medium leading-[39px] tracking-[-1px] text-foreground"
           >
-            Your everyday,{`\n`}delivered<Text className="text-primary">.</Text>
+            {state.status === 'signedIn'
+              ? `Welcome, ${state.account.username}`
+              : 'Your everyday, delivered'}
+            <Text className="text-primary">.</Text>
           </Text>
           <Text className="mt-2 text-[12px] leading-5 text-muted-foreground">
             A little less to do. A little more time for you.

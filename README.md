@@ -8,14 +8,31 @@ Routes live under `src/app/` and use Expo Router. Discover offers parcel,
 restaurant, shop, and cargo services. Food and Shops open searchable business
 directories, followed by a business menu/catalogue, basket, delivery details,
 shared order review, and preview confirmation. Parcel and Cargo open their request
-forms directly. Activity separates locally saved previews
-from future active and past bookings. Help includes accessible expandable FAQs.
+forms directly. Activity shows locally saved previews and the signed-in
+account's booked and completed trips. Help includes accessible expandable FAQs.
 
-This is a frontend preview: sample catalogue prices and estimates are illustrative.
-No request is sent, driver booked, merchant contacted, or payment taken. Saved
-previews use AsyncStorage on the current device. Existing Rides authentication is
-not replaced. Merchant catalogues, collection-point availability, quotes, booking,
-payments, and real order history still require the existing Rides APIs.
+Delivery creation uses a preview with sample catalogue prices and estimates.
+Saved previews use AsyncStorage on the current device. Merchant catalogues,
+collection-point availability, quotes, booking, and payments still require API
+integration.
+
+### Connect sign-in to the delivery backend
+
+Start the delivery backend with `DATABASE_URL` and `JWT_SECRET` configured, its
+Prisma client generated, and its migrations applied. In `client-app/.env.local`,
+set `EXPO_PUBLIC_RIDES_API_URL` to the backend URL and restart Expo. Use
+`http://localhost:3000` for local web development or an address reachable from
+your emulator or device. Use HTTPS for deployed builds.
+
+The app opens to **Sign in** until a delivery backend account is authenticated.
+TanStack Query calls `POST /api/auth/login` and reads the profile from
+`GET /api/auth/me`. Android and iOS save the token in SecureStore. Web keeps the
+session in memory until the page reloads. Authenticated requests attach the
+bearer token through the session provider. Sign-out clears the session and its
+cached API data.
+
+The Active and Past tabs in Activity use `GET /api/trips` for the signed-in
+account. The Saved tab and the delivery creation flows still use local previews.
 
 Shared controls are in `src/components/ui/`; delivery types, validation,
 illustrative data, storage, and vector scenes are in `src/features/delivery/`.

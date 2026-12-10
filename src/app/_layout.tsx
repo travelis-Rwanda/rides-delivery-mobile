@@ -1,15 +1,17 @@
 import '../../global.css';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { colorScheme } from 'nativewind';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Appearance, Platform, View, useColorScheme } from 'react-native';
 
 import { colors } from '../constants/colors';
+import { AuthProvider, useAuth } from '../features/auth/AuthProvider';
 import { DeliveryProvider } from '../features/delivery/DeliveryProvider';
 import { NegotiationProvider } from '../features/negotiation/NegotiationProvider';
 import { MerchantCartProvider } from '../features/merchants/MerchantCartProvider';
@@ -26,6 +28,12 @@ void SystemUI.setBackgroundColorAsync(
 );
 
 export default function RootLayout() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+      }),
+  );
   const palette = usePalette();
   const systemScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts([
@@ -74,31 +82,60 @@ export default function RootLayout() {
           },
         }}
       >
-        <DeliveryProvider>
-          <NegotiationProvider>
-            <PaymentProvider>
-              <TripProvider>
-                <ShopWorkspaceProvider>
-                  <MerchantCartProvider>
-                    <StatusBar style="auto" />
-                    <Stack
-                      screenOptions={{
-                        headerShown: false,
-                        // Android's default fade can expose the window between screens.
-                        animation:
-                          Platform.OS === 'android'
-                            ? 'slide_from_right'
-                            : 'default',
-                        contentStyle: { backgroundColor: palette.background },
-                      }}
-                    />
-                  </MerchantCartProvider>
-                </ShopWorkspaceProvider>
-              </TripProvider>
-            </PaymentProvider>
-          </NegotiationProvider>
-        </DeliveryProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <DeliveryProvider>
+              <NegotiationProvider>
+                <PaymentProvider>
+                  <TripProvider>
+                    <ShopWorkspaceProvider>
+                      <MerchantCartProvider>
+                        <StatusBar style="auto" />
+                        <AppStack />
+                      </MerchantCartProvider>
+                    </ShopWorkspaceProvider>
+                  </TripProvider>
+                </PaymentProvider>
+              </NegotiationProvider>
+            </DeliveryProvider>
+          </AuthProvider>
+        </QueryClientProvider>
       </ThemeProvider>
     </View>
+  );
+}
+
+function AppStack() {
+  const { state } = useAuth();
+  const palette = usePalette();
+  const signedIn = state.status === 'signedIn';
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: Platform.OS === 'android' ? 'slide_from_right' : 'default',
+        contentStyle: { backgroundColor: palette.background },
+      }}
+    >
+      <Stack.Protected guard={signedIn} redirectTo="login">
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="account" />
+        <Stack.Screen name="browse/[service]" />
+        <Stack.Screen name="confirmed/[id]" />
+        <Stack.Screen name="delivery/[service]" />
+        <Stack.Screen name="driver-workspace" />
+        <Stack.Screen name="merchant/[id]" />
+        <Stack.Screen name="negotiate/[id]" />
+        <Stack.Screen name="payment/[id]" />
+        <Stack.Screen name="request/[id]" />
+        <Stack.Screen name="track/[id]" />
+        <Stack.Screen name="restaurant-workspace" />
+        <Stack.Screen name="shop-workspace" />
+        <Stack.Screen name="+not-found" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+    </Stack>
   );
 }

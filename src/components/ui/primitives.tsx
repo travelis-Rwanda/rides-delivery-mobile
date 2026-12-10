@@ -141,13 +141,19 @@ export function Button({
 
 export function Field({
   label,
+  labelAction,
   error,
   outlined = false,
   onFocus,
   onBlur,
   style,
   ...props
-}: TextInputProps & { label: string; error?: string; outlined?: boolean }) {
+}: TextInputProps & {
+  label: string;
+  labelAction?: React.ReactNode;
+  error?: string;
+  outlined?: boolean;
+}) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
@@ -165,7 +171,12 @@ export function Field({
   const height = outlined && props.multiline ? 'min-h-24' : 'min-h-14';
   return (
     <View className="gap-2">
-      <Text className="text-[12px] font-medium text-foreground">{label}</Text>
+      <View className="flex-row items-center justify-between gap-3">
+        <Text className="shrink text-[12px] font-medium text-foreground">
+          {label}
+        </Text>
+        {labelAction}
+      </View>
       <TextInput
         ref={input}
         accessibilityLabel={label}
