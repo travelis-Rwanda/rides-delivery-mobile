@@ -7,13 +7,76 @@ export type Account = {
 
 export type Session = { account: Account; token: string };
 
+export const genders = [
+  'male',
+  'female',
+  'other',
+  'prefer_not_to_say',
+] as const;
+export const categories = ['Parcel', 'Restaurant', 'Shop', 'Cargo'] as const;
+export type Gender = (typeof genders)[number];
+export type Category = (typeof categories)[number];
+export type AccountProfile = Account & {
+  phoneNumber: string;
+  address: string | null;
+  gender: Gender | null;
+  categoryPreferences: Category[];
+  isAvailable: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+export type ProfileChanges = Pick<
+  AccountProfile,
+  | 'username'
+  | 'email'
+  | 'phoneNumber'
+  | 'address'
+  | 'gender'
+  | 'categoryPreferences'
+>;
+
 export class AuthApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
   }
+}
+
+function readProfile(value: unknown): AccountProfile {
+  const account = readAccount(value);
+  if (
+    !isObject(value) ||
+    typeof value.phoneNumber !== 'string' ||
+    (value.address !== null && typeof value.address !== 'string') ||
+    (value.gender !== null && !genders.includes(value.gender as Gender)) ||
+    !Array.isArray(value.categoryPreferences) ||
+    !value.categoryPreferences.every((category) =>
+      categories.includes(category),
+    ) ||
+    typeof value.isAvailable !== 'boolean' ||
+    typeof value.isActive !== 'boolean' ||
+    typeof value.createdAt !== 'string' ||
+    !Number.isFinite(Date.parse(value.createdAt)) ||
+    typeof value.updatedAt !== 'string' ||
+    !Number.isFinite(Date.parse(value.updatedAt))
+  ) {
+    throw new Error('The profile service returned an unexpected response.');
+  }
+  return {
+    ...account,
+    phoneNumber: value.phoneNumber,
+    address: value.address,
+    gender: value.gender as Gender | null,
+    categoryPreferences: value.categoryPreferences,
+    isAvailable: value.isAvailable,
+    isActive: value.isActive,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  };
 }
 
 export function authApiBase(value: string | undefined, allowHttp: boolean) {
@@ -80,6 +143,19 @@ async function request(
       signal: controller.signal,
     });
     if (!response.ok) {
+      const failure: unknown = await response.json().catch(() => null);
+      const code =
+        isObject(failure) &&
+        isObject(failure.error) &&
+        typeof failure.error.code === 'string'
+          ? failure.error.code
+          : undefined;
+      const profileMessages: Record<string, string> = {
+        EMAIL_EXISTS: 'This email address is already in use.',
+        USERNAME_EXISTS: 'This username is already in use.',
+        PHONE_EXISTS: 'This phone number is already in use.',
+        INVALID_PASSWORD: 'The current password is incorrect.',
+      };
       const message =
         path === '/auth/login' && response.status === 401
           ? 'Check your email, username, or phone number and password.'
@@ -87,8 +163,12 @@ async function request(
             ? 'This account is unavailable.'
             : response.status === 429
               ? 'Too many attempts. Wait a moment and try again.'
-              : 'The sign-in service is unavailable. Try again.';
-      throw new AuthApiError(response.status, message);
+              : 'The account service is unavailable. Try again.';
+      throw new AuthApiError(
+        response.status,
+        profileMessages[code ?? ''] ?? message,
+        code,
+      );
     }
     try {
       return (await response.json()) as unknown;
@@ -134,9 +214,67 @@ export async function getAccount(
   token: string,
   signal?: AbortSignal,
 ) {
-  return readAccount(
+  return readProfile(
     readAuthResponse(await getAuthenticated(base, token, '/auth/me', signal)),
   );
+}
+
+export async function updateAccount(
+  base: string,
+  token: string,
+  changes: ProfileChanges,
+  previous: AccountProfile,
+) {
+  const { username, email, phoneNumber, address, gender, categoryPreferences } =
+    changes;
+  const data = readAuthResponse(
+    await request(base, '/auth/profile', {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        username,
+        email,
+        phoneNumber,
+        address,
+        gender,
+        categoryPreferences,
+      }),
+    }),
+  );
+  return readProfile({ ...previous, ...data });
+}
+
+export async function changeAccountPassword(
+  base: string,
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const result = await request(base, '/auth/change-password', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!isObject(result) || result.success !== true)
+    throw new Error('The password service returned an unexpected response.');
+}
+
+export async function toggleAccountAvailability(base: string, token: string) {
+  const data = readAuthResponse(
+    await request(base, '/auth/toggle-availability', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  );
+  if (typeof data.isAvailable !== 'boolean')
+    throw new Error('The profile service returned an unexpected response.');
+  return data.isAvailable;
 }
 
 export function getAuthenticated(

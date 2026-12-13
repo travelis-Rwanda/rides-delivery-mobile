@@ -93,6 +93,7 @@ export function Button({
   label,
   onPress,
   secondary,
+  danger = false,
   loading,
   disabled,
   icon = 'arrow',
@@ -100,39 +101,39 @@ export function Button({
   label: string;
   onPress: () => void;
   secondary?: boolean;
+  danger?: boolean;
   loading?: boolean;
   disabled?: boolean;
   icon?: IconName | null;
 }) {
   const palette = usePalette();
+  const contentColor = danger
+    ? palette['destructive-foreground']
+    : secondary
+      ? palette.foreground
+      : palette['primary-foreground'];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
-      className={`min-h-14 flex-row items-center justify-center gap-3 rounded-[16px] px-5 py-4 active:opacity-70 ${secondary ? 'border border-muted-foreground/40 bg-card' : 'bg-primary'} ${disabled || loading ? 'opacity-50' : ''}`}
+      className={`min-h-14 flex-row items-center justify-center gap-3 rounded-[16px] px-5 py-4 active:opacity-70 ${danger ? 'bg-destructive' : secondary ? 'border border-muted-foreground/40 bg-card' : 'bg-primary'} ${disabled || loading ? 'opacity-50' : ''}`}
     >
       {loading ? (
         <ActivityIndicator
-          color={secondary ? palette.primary : palette['primary-foreground']}
+          color={
+            danger ? contentColor : secondary ? palette.primary : contentColor
+          }
         />
       ) : (
         <>
           <Text
-            className={`shrink text-center text-[14px] font-medium ${secondary ? 'text-foreground' : 'text-primary-foreground'}`}
+            className={`shrink text-center text-[14px] font-medium ${danger ? 'text-destructive-foreground' : secondary ? 'text-foreground' : 'text-primary-foreground'}`}
           >
             {label}
           </Text>
-          {icon && (
-            <Icon
-              name={icon}
-              size={19}
-              color={
-                secondary ? palette.foreground : palette['primary-foreground']
-              }
-            />
-          )}
+          {icon && <Icon name={icon} size={19} color={contentColor} />}
         </>
       )}
     </Pressable>

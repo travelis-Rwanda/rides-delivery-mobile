@@ -120,6 +120,7 @@ function AppStack() {
       <Stack.Protected guard={signedIn} redirectTo="login">
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="account" />
+        <Stack.Screen name="change-password" />
         <Stack.Screen name="browse/[service]" />
         <Stack.Screen name="confirmed/[id]" />
         <Stack.Screen name="delivery/[service]" />

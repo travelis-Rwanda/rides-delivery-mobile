@@ -16,7 +16,11 @@ import {
   getAuthenticated,
   isExpiredSession,
   signInWithPassword,
-  type Account,
+  updateAccount,
+  changeAccountPassword,
+  toggleAccountAvailability,
+  type AccountProfile,
+  type ProfileChanges,
 } from './api';
 import { clearToken, readToken, saveToken } from './tokenStorage';
 
@@ -27,7 +31,7 @@ type Credential = { token: string; id: number };
 type AuthState =
   | { status: 'unavailable' | 'loading' | 'restoreError' }
   | { status: 'signedOut'; notice?: string }
-  | { status: 'signedIn'; account: Account; sessionId: number };
+  | { status: 'signedIn'; account: AccountProfile; sessionId: number };
 
 type AuthContextValue = {
   state: AuthState;
@@ -36,6 +40,12 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   retry: () => void;
   get: (path: `/${string}`, signal?: AbortSignal) => Promise<unknown>;
+  updateProfile: (changes: ProfileChanges) => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
+  toggleAvailability: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -53,6 +63,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [notice, setNotice] = useState<string>();
   const [ending, setEnding] = useState(false);
   const changing = useRef(false);
+  const updatingAccount = useRef(false);
 
   const replaceCredential = useCallback(
     (token: string | null) => {
@@ -166,6 +177,58 @@ export function AuthProvider({ children }: PropsWithChildren) {
     },
   });
 
+  async function accountMutation(
+    work: (token: string) => Promise<AccountProfile | void>,
+  ) {
+    const expected = current.current;
+    if (!apiBase || !expected || !profile.data)
+      throw new Error('Sign in to continue.');
+    if (updatingAccount.current)
+      throw new Error('An account update is already in progress.');
+    updatingAccount.current = true;
+    try {
+      const updated = await work(expected.token);
+      if (current.current !== expected) return;
+      if (updated) {
+        const queryKey = [...sessionKey(expected.id), 'profile'];
+        await queryClient.cancelQueries({ queryKey });
+        if (current.current === expected) {
+          queryClient.setQueryData(queryKey, updated);
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }
+    } catch (error) {
+      if (
+        error instanceof AuthApiError &&
+        error.status === 401 &&
+        error.code !== 'INVALID_PASSWORD'
+      )
+        await endSession(expected, true);
+      throw error;
+    } finally {
+      updatingAccount.current = false;
+    }
+  }
+
+  function updateProfile(changes: ProfileChanges) {
+    return accountMutation((token) =>
+      updateAccount(apiBase!, token, changes, profile.data!),
+    );
+  }
+
+  function changePassword(currentPassword: string, newPassword: string) {
+    return accountMutation((token) =>
+      changeAccountPassword(apiBase!, token, currentPassword, newPassword),
+    );
+  }
+
+  function toggleAvailability() {
+    return accountMutation(async (token) => ({
+      ...profile.data!,
+      isAvailable: await toggleAccountAvailability(apiBase!, token),
+    }));
+  }
+
   async function signIn(login: string, password: string) {
     if (changing.current) return;
     changing.current = true;
@@ -212,6 +275,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         signOut: () => endSession(current.current),
         retry,
         get,
+        updateProfile,
+        changePassword,
+        toggleAvailability,
       }}
     >
       {children}

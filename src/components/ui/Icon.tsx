@@ -22,10 +22,19 @@ export type IconName =
   | 'image'
   | 'edit'
   | 'promotion'
-  | 'search';
+  | 'search'
+  | 'user'
+  | 'mail'
+  | 'phone'
+  | 'logout';
 // The existing outline icon system is shared by browsing and delivery screens.
 
 const paths: Record<IconName, string> = {
+  user: 'M20 21v-2a7 7 0 0 0-14 0v2M17 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  mail: 'M3 5h18v14H3ZM3 5l9 7 9-7',
+  phone:
+    'M8 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 3a15 15 0 0 1-7-7l3-2Z',
+  logout: 'M10 4H4v16h6M9 12h12m-4-4 4 4-4 4',
   promotion: 'M3 10v4h4l10 5V5L7 10Zm4 4 2 6h3l-2-5M21 9v6',
   search: 'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
   arrow: 'M5 12h14m-5-5 5 5-5 5',
