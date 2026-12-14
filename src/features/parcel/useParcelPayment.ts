@@ -22,6 +22,7 @@ import {
   type PaymentSnapshot,
 } from './paymentApi';
 import type { PaymentMethod } from '../payments/payment';
+import { customerTripsKey, parcelTripKey } from './activityQueries';
 
 const locks = new WeakMap<QueryClient, Set<string>>();
 export const parcelPaymentKey = (sessionId: number | undefined, id: string) =>
@@ -120,8 +121,15 @@ export function useParcelPayment(requestId: string) {
       }
     },
     onSettled: () => {
-      if (active.current)
-        void client.invalidateQueries({ queryKey: key, exact: true });
+      if (active.current) {
+        void client.invalidateQueries({ queryKey: key });
+        void client.invalidateQueries({
+          queryKey: customerTripsKey(sessionId),
+        });
+        void client.invalidateQueries({
+          queryKey: parcelTripKey(sessionId, requestId),
+        });
+      }
     },
   });
   function submit(

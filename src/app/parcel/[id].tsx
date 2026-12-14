@@ -16,12 +16,33 @@ import { ParcelDetails } from '../../features/parcel/ParcelDetails';
 import { useParcel } from '../../features/parcel/ParcelProvider';
 import { useParcelJob } from '../../features/parcel/queries';
 import { ParcelNegotiation } from '../../features/parcel/ParcelNegotiation';
+import {
+  ParcelJourney,
+  ParcelPaymentSummary,
+} from '../../features/parcel/ParcelJourney';
+import {
+  useActivityRefresh,
+  useParcelTrip,
+} from '../../features/parcel/activityQueries';
+import { useCallback, useEffect } from 'react';
 
 export default function ParcelRequestScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { state } = useAuth();
   const job = useParcelJob(id);
-  const { storageWarning } = useParcel();
+  const trip = useParcelTrip(id, !!job.data);
+  const { refetch: refetchJob } = job;
+  const { refetch: refetchTrip } = trip;
+  const refresh = useCallback(() => {
+    void refetchJob();
+    void refetchTrip();
+  }, [refetchJob, refetchTrip]);
+  useActivityRefresh(refresh);
+  const { storageWarning, rememberRequest } = useParcel();
+  const verifiedId = job.data?.id;
+  useEffect(() => {
+    if (verifiedId) void rememberRequest(verifiedId);
+  }, [verifiedId, rememberRequest]);
   if (state.status !== 'signedIn') return null;
   const unavailable =
     !isParcelId(id) || job.isError || state.account.role !== 'customer';
@@ -59,21 +80,37 @@ export default function ParcelRequestScreen() {
           <View className="gap-5 pb-5 pt-2">
             <View className="gap-2">
               <Text className="text-[10px] font-medium tracking-wider text-primary">
-                REQUEST CREATED
+                {trip.data ? 'DELIVERY DETAILS' : 'REQUEST CREATED'}
               </Text>
               <Text
                 accessibilityRole="header"
                 className="text-[26px] font-medium leading-9 text-foreground"
               >
-                Your parcel request is saved.
+                {trip.data
+                  ? 'Your parcel, every step.'
+                  : 'Your parcel request is saved.'}
               </Text>
               <Text className="text-xs leading-5 text-muted-foreground">
-                Track your driver search and fare agreement. Your request
-                reference is shown below.
+                Track your delivery and view its request and payment details.
               </Text>
             </View>
             {!!storageWarning && <Notice warning>{storageWarning}</Notice>}
-            <ParcelNegotiation request={job.data} />
+            {trip.isError && (
+              <Notice warning>
+                {trip.error.message} Refresh to check the latest delivery
+                status.
+              </Notice>
+            )}
+            {trip.data ? (
+              <ParcelJourney
+                key={`${state.sessionId}:${id}`}
+                trip={trip.data}
+                stale={trip.isError}
+              />
+            ) : (
+              <ParcelNegotiation request={job.data} />
+            )}
+            <ParcelPaymentSummary requestId={id} hasTrip={!!trip.data} />
             <ParcelDetails request={job.data} />
             <View className="gap-2 rounded-[18px] bg-card p-4">
               <Text className="text-xs text-muted-foreground">
@@ -89,14 +126,14 @@ export default function ParcelRequestScreen() {
             <Button
               label="Reload request"
               secondary
-              loading={job.isFetching}
-              onPress={() => void job.refetch()}
+              loading={job.isFetching || trip.isFetching}
+              onPress={refresh}
               icon={null}
             />
             <Button
               label="Back to Activity"
               secondary
-              onPress={() => router.replace('/activity')}
+              onPress={() => router.dismissTo('/activity')}
               icon={null}
             />
           </View>

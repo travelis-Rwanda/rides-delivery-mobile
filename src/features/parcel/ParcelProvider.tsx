@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -37,6 +38,7 @@ type ParcelContextValue = {
   create: () => Promise<ParcelJob>;
   creating: boolean;
   createError: Error | null;
+  rememberRequest: (id: string) => Promise<void>;
   ids: string[];
   loading: boolean;
   storageWarning: string;
@@ -118,24 +120,29 @@ function ParcelSession({ children }: PropsWithChildren) {
     createMutation.reset();
   }
 
-  async function remember(id: string) {
-    await ready.current;
-    idsRef.current = [id, ...idsRef.current.filter((item) => item !== id)];
-    if (active.current) setIds(idsRef.current);
-    if (!storageKey || unreadable.current) return;
-    const write = writes.current.then(() =>
-      AsyncStorage.setItem(storageKey, JSON.stringify(idsRef.current)),
-    );
-    writes.current = write.catch(() => {});
-    try {
-      await write;
-    } catch {
-      if (active.current)
-        setStorageWarning(
-          'Your request was created, but its shortcut could not be saved on this device. Keep the request reference shown below.',
-        );
-    }
-  }
+  const remember = useCallback(
+    async (id: string) => {
+      await ready.current;
+      if (!active.current || !isParcelId(id)) return;
+      if (idsRef.current.includes(id)) return;
+      idsRef.current = [id, ...idsRef.current.filter((item) => item !== id)];
+      if (active.current) setIds(idsRef.current);
+      if (!storageKey || unreadable.current) return;
+      const write = writes.current.then(() =>
+        AsyncStorage.setItem(storageKey, JSON.stringify(idsRef.current)),
+      );
+      writes.current = write.catch(() => {});
+      try {
+        await write;
+      } catch {
+        if (active.current)
+          setStorageWarning(
+            'Your request was created, but its shortcut could not be saved on this device. Keep the request reference shown below.',
+          );
+      }
+    },
+    [storageKey],
+  );
 
   const createMutation = useMutation({
     mutationKey: [...parcelKey(sessionId), 'create'],
@@ -209,6 +216,7 @@ function ParcelSession({ children }: PropsWithChildren) {
         create,
         creating: createMutation.isPending,
         createError: createMutation.error,
+        rememberRequest: remember,
         ids,
         loading,
         storageWarning,

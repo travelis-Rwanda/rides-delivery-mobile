@@ -20,8 +20,17 @@ import { tripStatusLabels } from '../../features/trips/trip';
 import { usePalette } from '../../hooks/usePalette';
 import { ParcelActivity } from '../../features/parcel/ParcelActivity';
 import { useParcel } from '../../features/parcel/ParcelProvider';
+import { useAuth } from '../../features/auth/AuthProvider';
+import { CustomerActivity } from '../../features/parcel/CustomerActivity';
 
 export default function ActivityScreen() {
+  const { state } = useAuth();
+  if (state.status === 'signedIn' && state.account.role === 'customer')
+    return <CustomerActivity />;
+  return <LegacyActivityScreen />;
+}
+
+function LegacyActivityScreen() {
   const [filter, setFilter] = useState<'Saved' | 'Active' | 'Past'>('Saved');
   const { requests, loading, loadError, reload } = useDelivery();
   const palette = usePalette();

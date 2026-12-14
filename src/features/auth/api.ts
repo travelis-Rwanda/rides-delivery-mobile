@@ -128,6 +128,7 @@ async function request(
   path: `/${string}`,
   init: RequestInit,
   signal?: AbortSignal,
+  photo = false,
 ) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -177,6 +178,37 @@ async function request(
         profileMessages[code ?? ''] ?? message,
         code,
       );
+    }
+    if (photo) {
+      const mime = response.headers
+        .get('content-type')
+        ?.split(';')[0]
+        .trim()
+        .toLowerCase();
+      if (
+        !mime ||
+        ![
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+          'image/heic',
+          'image/heif',
+        ].includes(mime)
+      )
+        throw new Error('The proof photo is not a supported image.');
+      const limit = 8 * 1024 * 1024;
+      if (Number(response.headers.get('content-length')) > limit)
+        throw new Error('The proof photo is too large to display.');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!bytes.length || bytes.length > limit)
+        throw new Error('The proof photo could not be displayed.');
+      const parts: string[] = [];
+      // Full chunks are a multiple of three, so padding only appears at the end.
+      for (let offset = 0; offset < bytes.length; offset += 12288)
+        parts.push(
+          btoa(String.fromCharCode(...bytes.subarray(offset, offset + 12288))),
+        );
+      return `data:${mime};base64,${parts.join('')}`;
     }
     try {
       return (await response.json()) as unknown;
@@ -319,4 +351,22 @@ export function postAuthenticated(
 
 export function isExpiredSession(error: unknown) {
   return error instanceof AuthApiError && [401, 403].includes(error.status);
+}
+
+export async function getProofPhotoAuthenticated(
+  base: string,
+  token: string,
+  requestId: string,
+  signal?: AbortSignal,
+) {
+  const result = await request(
+    base,
+    `/trips/${encodeURIComponent(requestId)}/proof-photo`,
+    { headers: { Authorization: `Bearer ${token}` } },
+    signal,
+    true,
+  );
+  if (typeof result !== 'string')
+    throw new Error('The proof photo could not be displayed.');
+  return result;
 }

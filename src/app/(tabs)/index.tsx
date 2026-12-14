@@ -13,12 +13,17 @@ import { ServiceCard } from '../../features/delivery/components/ServiceCard';
 import { useDelivery } from '../../features/delivery/DeliveryProvider';
 import { getService, services } from '../../features/delivery/services';
 import { usePalette } from '../../hooks/usePalette';
+import { useCustomerTrips } from '../../features/parcel/activityQueries';
+import { useParcel } from '../../features/parcel/ParcelProvider';
 
 export default function DiscoverScreen() {
   const p = usePalette();
   const { state } = useAuth();
   const { requests } = useDelivery();
   const latest = requests[0];
+  const trips = useCustomerTrips();
+  const parcel = useParcel();
+  const latestActualId = trips.data?.[0]?.requestId ?? parcel.ids[0];
   return (
     <Page>
       <PageScroll>
@@ -81,15 +86,24 @@ export default function DiscoverScreen() {
         <ScrollPressable
           accessibilityRole="button"
           accessibilityLabel={
-            latest ? 'Open your saved request' : 'View your delivery activity'
+            latestActualId
+              ? 'Open your latest delivery'
+              : latest
+                ? 'Open your saved request'
+                : 'View your delivery activity'
           }
           onPress={() =>
-            latest
+            latestActualId
               ? router.navigate({
-                  pathname: '/request/[id]',
-                  params: { id: latest.id },
+                  pathname: '/parcel/[id]',
+                  params: { id: latestActualId },
                 })
-              : router.navigate('/activity')
+              : latest
+                ? router.navigate({
+                    pathname: '/request/[id]',
+                    params: { id: latest.id },
+                  })
+                : router.navigate('/activity')
           }
           className="mt-6 flex-row items-center gap-3.5 border-b border-border pb-5 pt-1"
         >
@@ -98,12 +112,18 @@ export default function DiscoverScreen() {
           </View>
           <View className="flex-1">
             <Text className="text-[13px] font-medium text-foreground">
-              {latest ? 'Continue your request' : 'Your deliveries'}
+              {latestActualId
+                ? 'Your latest delivery'
+                : latest
+                  ? 'Continue your request'
+                  : 'Your deliveries'}
             </Text>
             <Text className="mt-1 text-[11px] leading-[18px] text-muted-foreground">
-              {latest
-                ? `${getService(latest.service)?.label} · Saved preview`
-                : 'Every request. Every update. In one place.'}
+              {latestActualId
+                ? 'View your request, payment and delivery updates'
+                : latest
+                  ? `${getService(latest.service)?.label} · Saved preview`
+                  : 'Every request. Every update. In one place.'}
             </Text>
           </View>
           <Icon name="chevron" size={17} color={p['muted-foreground']} />
