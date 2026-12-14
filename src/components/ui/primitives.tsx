@@ -93,6 +93,7 @@ export function Button({
   label,
   onPress,
   secondary,
+  danger = false,
   loading,
   disabled,
   icon = 'arrow',
@@ -100,39 +101,39 @@ export function Button({
   label: string;
   onPress: () => void;
   secondary?: boolean;
+  danger?: boolean;
   loading?: boolean;
   disabled?: boolean;
   icon?: IconName | null;
 }) {
   const palette = usePalette();
+  const contentColor = danger
+    ? palette['destructive-foreground']
+    : secondary
+      ? palette.foreground
+      : palette['primary-foreground'];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
-      className={`min-h-14 flex-row items-center justify-center gap-3 rounded-[16px] px-5 py-4 active:opacity-70 ${secondary ? 'border border-muted-foreground/40 bg-card' : 'bg-primary'} ${disabled || loading ? 'opacity-50' : ''}`}
+      className={`min-h-14 flex-row items-center justify-center gap-3 rounded-[16px] px-5 py-4 active:opacity-70 ${danger ? 'bg-destructive' : secondary ? 'border border-muted-foreground/40 bg-card' : 'bg-primary'} ${disabled || loading ? 'opacity-50' : ''}`}
     >
       {loading ? (
         <ActivityIndicator
-          color={secondary ? palette.primary : palette['primary-foreground']}
+          color={
+            danger ? contentColor : secondary ? palette.primary : contentColor
+          }
         />
       ) : (
         <>
           <Text
-            className={`shrink text-center text-[14px] font-medium ${secondary ? 'text-foreground' : 'text-primary-foreground'}`}
+            className={`shrink text-center text-[14px] font-medium ${danger ? 'text-destructive-foreground' : secondary ? 'text-foreground' : 'text-primary-foreground'}`}
           >
             {label}
           </Text>
-          {icon && (
-            <Icon
-              name={icon}
-              size={19}
-              color={
-                secondary ? palette.foreground : palette['primary-foreground']
-              }
-            />
-          )}
+          {icon && <Icon name={icon} size={19} color={contentColor} />}
         </>
       )}
     </Pressable>
@@ -141,13 +142,19 @@ export function Button({
 
 export function Field({
   label,
+  labelAction,
   error,
   outlined = false,
   onFocus,
   onBlur,
   style,
   ...props
-}: TextInputProps & { label: string; error?: string; outlined?: boolean }) {
+}: TextInputProps & {
+  label: string;
+  labelAction?: React.ReactNode;
+  error?: string;
+  outlined?: boolean;
+}) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
@@ -165,7 +172,12 @@ export function Field({
   const height = outlined && props.multiline ? 'min-h-24' : 'min-h-14';
   return (
     <View className="gap-2">
-      <Text className="text-[12px] font-medium text-foreground">{label}</Text>
+      <View className="flex-row items-center justify-between gap-3">
+        <Text className="shrink text-[12px] font-medium text-foreground">
+          {label}
+        </Text>
+        {labelAction}
+      </View>
       <TextInput
         ref={input}
         accessibilityLabel={label}

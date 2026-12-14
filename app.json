@@ -26,6 +26,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-secure-store",
       "expo-splash-screen",
       [
         "expo-image-picker",
@@ -38,7 +39,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to fill in your pickup or delivery address using your current location.",
+          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to fill in your profile, pickup, or delivery address using your current location.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,

@@ -23,19 +23,23 @@ export function AddressPicker({
   title,
   initial,
   initialQuery,
+  addressOnly = false,
   onSelect,
   onClose,
 }: {
   title: string;
   initial?: Place;
   initialQuery?: string;
+  addressOnly?: boolean;
   onSelect: (place: Place) => void;
   onClose: () => void;
 }) {
   const palette = usePalette();
   const [query, setQuery] = useState(initialQuery ?? '');
   const [selected, setSelected] = useState(initial);
-  const [pinName, setPinName] = useState<string | null>(null);
+  const [pinName, setPinName] = useState<string | null>(
+    initial?.label === 'Pinned location' ? '' : null,
+  );
   const [deviceCenter, setDeviceCenter] = useState<Coordinate>();
   const [locationChecked, setLocationChecked] = useState(Platform.OS === 'web');
   const [lookup, setLookup] = useState<{ key: string; places?: Place[] }>();
@@ -158,6 +162,7 @@ export function AddressPicker({
       <PageScroll>
         <View className="mb-4 gap-2">
           <Field
+            outlined={addressOnly}
             label="Search addresses"
             placeholder="Street, neighbourhood or landmark"
             value={query}
@@ -242,11 +247,14 @@ export function AddressPicker({
         </View>
         <Text className="mb-3 mt-2 text-xs leading-5 text-muted-foreground">
           {selected?.label === 'Pinned location' && !resolving
-            ? 'No street name was found here. Add a nearby landmark to help your driver; your exact pin is saved.'
+            ? addressOnly
+              ? 'No street name was found here. Add a building or landmark to use as your address.'
+              : 'No street name was found here. Add a nearby landmark to help your driver; your exact pin is saved.'
             : 'Pan or zoom, then tap to choose the exact spot. We’ll find its street address.'}
         </Text>
         {pinName !== null && (
           <Field
+            outlined={addressOnly}
             label={
               selected?.label === 'Pinned location'
                 ? 'Building or landmark (required)'

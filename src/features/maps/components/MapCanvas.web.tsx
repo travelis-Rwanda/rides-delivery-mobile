@@ -42,6 +42,9 @@ export function MapCanvas({
             zoomControl: interactive,
             keyboard: interactive,
             scrollWheelZoom: false,
+            // A picker can close before Leaflet's delayed zoom completion runs.
+            // Synchronous zoom avoids callbacks into an already removed map.
+            zoomAnimation: false,
           })
           .setView([kigali.latitude, kigali.longitude], 12);
         leaflet

@@ -7,7 +7,7 @@ export default function TabLayout() {
   const palette = usePalette();
   return (
     <Tabs
-      // These three small screens retain their native views between tab changes.
+      // Keep each tab's view and scroll position between tab changes.
       detachInactiveScreens={false}
       tabBar={(props) => <AnimatedTabBar {...props} />}
       screenOptions={{
@@ -20,6 +20,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
       <Tabs.Screen name="help" options={{ title: 'Help' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }

@@ -37,6 +37,9 @@ import {
   type Service,
 } from '../../features/delivery/services';
 import { usePalette } from '../../hooks/usePalette';
+import { useAuth } from '../../features/auth/AuthProvider';
+import { useParcel } from '../../features/parcel/ParcelProvider';
+import { parcelErrors } from '../../features/parcel/api';
 import {
   getMerchant,
   sameMerchantBasket,
@@ -64,6 +67,7 @@ import { useShopWorkspace } from '../../features/shop-workspace/ShopWorkspacePro
 import { shopTransportDefaults } from '../../features/shop-workspace/transport';
 
 export default function ServiceRoute() {
+  const auth = useAuth();
   const {
     service: serviceId,
     id,
@@ -183,8 +187,30 @@ export default function ServiceRoute() {
         <ActivityIndicator accessibilityLabel="Loading shop details" />
       </Page>
     );
+  const liveSend =
+    service.id === 'parcel' &&
+    parcelDirection === 'send' &&
+    !shopBooking &&
+    !existing;
+  if (
+    liveSend &&
+    auth.state.status === 'signedIn' &&
+    auth.state.account.role !== 'customer'
+  )
+    return (
+      <Page>
+        <Header title="Send a parcel" />
+        <PageScroll>
+          <EmptyState
+            title="Customer account required"
+            description="Sign in with a customer account to send a parcel."
+          />
+        </PageScroll>
+      </Page>
+    );
   return (
     <ServiceForm
+      liveSend={liveSend}
       key={`${service.id}-${merchant?.id ?? parcelDirection ?? 'standard'}-${existing?.id ?? (shopBooking ? 'shop' : 'new')}`}
       service={service}
       existing={existing}
@@ -207,7 +233,9 @@ function ServiceForm({
   parcelDirection,
   shopBooking,
   shopDefaults,
+  liveSend,
 }: {
+  liveSend: boolean;
   service: Service;
   existing?: DeliveryRequest;
   merchant?: Merchant;
@@ -216,6 +244,8 @@ function ServiceForm({
   shopDefaults?: ReturnType<typeof shopTransportDefaults>;
 }) {
   const palette = usePalette();
+  const parcel = useParcel();
+  const auth = useAuth();
   const { save, loading, loadError } = useDelivery();
   const merchantOrder = service.id === 'restaurant' || service.id === 'shop';
   const receiving = parcelDirection === 'receive';
@@ -229,34 +259,44 @@ function ServiceForm({
       ? previewCatalog[service.id]
       : [];
   const [details, setForm] = useState<DeliveryRequest>(() =>
-    existing
-      ? {
-          ...existing,
-          pickupPoint: existing.pickupPoint ?? merchant?.location,
-        }
-      : {
-          id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`,
-          service: service.id,
-          ...(merchant ? { merchantId: merchant.id } : {}),
-          ...(parcelDirection ? { parcelDirection } : {}),
-          ...(shopBooking ? { bookingSource: 'shop' } : {}),
-          pickup: merchantOrder
-            ? (merchant?.name ??
-              (service.id === 'restaurant'
-                ? 'Sample restaurant'
-                : 'Sample shop'))
-            : '',
-          pickupPoint: merchant?.location,
-          destination: '',
-          description: '',
-          method: 'pickup',
-          size: 'Small',
-          notes: '',
-          quantities: merchant ? { ...cart.quantities } : {},
-          createdAt: new Date().toISOString(),
-          previewConfirmed: false,
-          ...shopDefaults,
-        },
+    liveSend && parcel.plan && !parcel.plan.createdId
+      ? parcel.plan.details
+      : existing
+        ? {
+            ...existing,
+            pickupPoint: existing.pickupPoint ?? merchant?.location,
+          }
+        : {
+            id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`,
+            service: service.id,
+            ...(merchant ? { merchantId: merchant.id } : {}),
+            ...(parcelDirection ? { parcelDirection } : {}),
+            ...(shopBooking ? { bookingSource: 'shop' } : {}),
+            pickup: merchantOrder
+              ? (merchant?.name ??
+                (service.id === 'restaurant'
+                  ? 'Sample restaurant'
+                  : 'Sample shop'))
+              : '',
+            pickupPoint: merchant?.location,
+            destination: '',
+            ...(liveSend && auth.state.status === 'signedIn'
+              ? {
+                  pickupContact: {
+                    name: auth.state.account.username,
+                    phone: '',
+                  },
+                }
+              : {}),
+            description: '',
+            method: 'pickup',
+            size: 'Small',
+            notes: '',
+            quantities: merchant ? { ...cart.quantities } : {},
+            createdAt: new Date().toISOString(),
+            previewConfirmed: false,
+            ...shopDefaults,
+          },
   );
   const form = merchant
     ? {
@@ -293,11 +333,7 @@ function ServiceForm({
   }
 
   // Keeps what was typed as is while editing. It is tidied up when saved.
-  function updateContact(
-    key: ContactKey,
-    field: keyof Contact,
-    text: string,
-  ) {
+  function updateContact(key: ContactKey, field: keyof Contact, text: string) {
     setForm((current) => ({
       ...current,
       [key]: {
@@ -351,9 +387,37 @@ function ServiceForm({
   }
 
   async function review() {
-    const nextErrors = validateRequest(form);
+    if (
+      liveSend &&
+      parcel.plan?.details.id === form.id &&
+      (parcel.plan.createdId || parcel.plan.uncertain)
+    ) {
+      router.push('/parcel/review');
+      return;
+    }
+    const nextErrors = liveSend ? parcelErrors(form) : validateRequest(form);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(nextErrors).length || saving) return;
+    if (liveSend) {
+      try {
+        parcel.setPlan({
+          ...form,
+          pickup: form.pickup.trim(),
+          destination: form.destination.trim(),
+          description: form.description.trim(),
+          pickupContact: cleanContact(form.pickupContact!),
+          receiverContact: cleanContact(form.receiverContact!),
+        });
+        router.push('/parcel/review');
+      } catch (failure) {
+        setSaveError(
+          failure instanceof Error
+            ? failure.message
+            : 'Could not prepare your parcel review.',
+        );
+      }
+      return;
+    }
     setSaving(true);
     setSaveError('');
     try {
@@ -425,8 +489,9 @@ function ServiceForm({
         </View>
         <View className="mb-6">
           <Notice>
-            Try the complete flow with a preview request. No driver is booked
-            and no payment is taken.
+            {liveSend
+              ? 'Pin your pickup and delivery addresses so we can calculate a fare and find an eligible driver. You’ll confirm the details before creating your request.'
+              : 'Try the complete flow with a preview request. No driver is booked and no payment is taken.'}
           </Notice>
         </View>
 
@@ -866,7 +931,9 @@ function ServiceForm({
                   </View>
                   <Text className="mt-2 text-xs leading-5 text-muted-foreground">
                     {form.packaging
-                      ? `Packaging adds ${formatMoney(packagingFee(form.size))} plus tax. It shows as its own line on your review.`
+                      ? liveSend
+                        ? 'Packaging is charged separately from the agreed delivery fare.'
+                        : `Packaging adds ${formatMoney(packagingFee(form.size))} plus tax. It shows as its own line on your review.`
                       : 'Leave this off if your item is already packed.'}
                   </Text>
                 </View>
@@ -1015,12 +1082,12 @@ function ServiceForm({
           label="Review request"
           onPress={() => void review()}
           loading={saving}
-          disabled={loading || loadError}
+          disabled={!liveSend && (loading || loadError)}
         />
         <Text className="text-center text-xs leading-5 text-muted-foreground">
           You’ll review every detail before confirming.
         </Text>
-        {loadError && (
+        {!liveSend && loadError && (
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/activity')}

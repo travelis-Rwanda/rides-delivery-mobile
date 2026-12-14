@@ -7,29 +7,38 @@ import { Brand } from '../../components/ui/Brand';
 import { Icon } from '../../components/ui/Icon';
 import { Page, PageScroll } from '../../components/ui/primitives';
 import { Text } from '../../components/ui/Text';
+import { useAuth } from '../../features/auth/AuthProvider';
 import { ParcelHero } from '../../features/delivery/components/ParcelHero';
 import { ServiceCard } from '../../features/delivery/components/ServiceCard';
 import { useDelivery } from '../../features/delivery/DeliveryProvider';
 import { getService, services } from '../../features/delivery/services';
 import { usePalette } from '../../hooks/usePalette';
+import { useCustomerTrips } from '../../features/parcel/activityQueries';
+import { useParcel } from '../../features/parcel/ParcelProvider';
 
 export default function DiscoverScreen() {
   const p = usePalette();
+  const { state } = useAuth();
   const { requests } = useDelivery();
   const latest = requests[0];
+  const trips = useCustomerTrips();
+  const parcel = useParcel();
+  const latestActualId = trips.data?.[0]?.requestId ?? parcel.ids[0];
   return (
     <Page>
       <PageScroll>
         <View className="flex-row items-center justify-between pb-7 pt-4">
           <Brand />
-          <ScrollPressable
-            accessibilityRole="button"
-            accessibilityLabel="Delivery help"
-            onPress={() => router.navigate('/help')}
-            className="h-11 w-11 items-center justify-center rounded-full bg-card"
-          >
-            <Icon name="help" size={21} color={p.foreground} />
-          </ScrollPressable>
+          <View className="flex-row items-center gap-2">
+            <ScrollPressable
+              accessibilityRole="button"
+              accessibilityLabel="Delivery help"
+              onPress={() => router.navigate('/help')}
+              className="h-11 w-11 items-center justify-center rounded-full bg-card"
+            >
+              <Icon name="help" size={21} color={p.foreground} />
+            </ScrollPressable>
+          </View>
         </View>
 
         <View className="mb-6">
@@ -37,7 +46,10 @@ export default function DiscoverScreen() {
             accessibilityRole="header"
             className="text-[30px] font-medium leading-[39px] tracking-[-1px] text-foreground"
           >
-            Your everyday,{`\n`}delivered<Text className="text-primary">.</Text>
+            {state.status === 'signedIn'
+              ? `Welcome, ${state.account.username}`
+              : 'Your everyday, delivered'}
+            <Text className="text-primary">.</Text>
           </Text>
           <Text className="mt-2 text-[12px] leading-5 text-muted-foreground">
             A little less to do. A little more time for you.
@@ -65,15 +77,24 @@ export default function DiscoverScreen() {
         <ScrollPressable
           accessibilityRole="button"
           accessibilityLabel={
-            latest ? 'Open your saved request' : 'View your delivery activity'
+            latestActualId
+              ? 'Open your latest delivery'
+              : latest
+                ? 'Open your saved request'
+                : 'View your delivery activity'
           }
           onPress={() =>
-            latest
+            latestActualId
               ? router.navigate({
-                  pathname: '/request/[id]',
-                  params: { id: latest.id },
+                  pathname: '/parcel/[id]',
+                  params: { id: latestActualId },
                 })
-              : router.navigate('/activity')
+              : latest
+                ? router.navigate({
+                    pathname: '/request/[id]',
+                    params: { id: latest.id },
+                  })
+                : router.navigate('/activity')
           }
           className="mt-6 flex-row items-center gap-3.5 border-b border-border pb-5 pt-1"
         >
@@ -82,12 +103,18 @@ export default function DiscoverScreen() {
           </View>
           <View className="flex-1">
             <Text className="text-[13px] font-medium text-foreground">
-              {latest ? 'Continue your request' : 'Your deliveries'}
+              {latestActualId
+                ? 'Your latest delivery'
+                : latest
+                  ? 'Continue your request'
+                  : 'Your deliveries'}
             </Text>
             <Text className="mt-1 text-[11px] leading-[18px] text-muted-foreground">
-              {latest
-                ? `${getService(latest.service)?.label} · Saved preview`
-                : 'Every request. Every update. In one place.'}
+              {latestActualId
+                ? 'View your request, payment and delivery updates'
+                : latest
+                  ? `${getService(latest.service)?.label} · Saved preview`
+                  : 'Every request. Every update. In one place.'}
             </Text>
           </View>
           <Icon name="chevron" size={17} color={p['muted-foreground']} />

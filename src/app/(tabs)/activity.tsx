@@ -12,24 +12,32 @@ import {
   PageScroll,
 } from '../../components/ui/primitives';
 import { useDelivery } from '../../features/delivery/DeliveryProvider';
+import { TripActivity } from '../../features/delivery/components/TripActivity';
 import { getService } from '../../features/delivery/services';
 import { BookingStatus } from '../../features/shop-workspace/bookingUI';
-import { TripCard } from '../../features/trips/components/TripCard';
 import { useTrips } from '../../features/trips/TripProvider';
 import { tripStatusLabels } from '../../features/trips/trip';
-import { activeTrips, pastTrips } from '../../features/trips/view';
 import { usePalette } from '../../hooks/usePalette';
+import { ParcelActivity } from '../../features/parcel/ParcelActivity';
+import { useParcel } from '../../features/parcel/ParcelProvider';
+import { useAuth } from '../../features/auth/AuthProvider';
+import { CustomerActivity } from '../../features/parcel/CustomerActivity';
 
 export default function ActivityScreen() {
+  const { state } = useAuth();
+  if (state.status === 'signedIn' && state.account.role === 'customer')
+    return <CustomerActivity />;
+  return <LegacyActivityScreen />;
+}
+
+function LegacyActivityScreen() {
   const [filter, setFilter] = useState<'Saved' | 'Active' | 'Past'>('Saved');
   const { requests, loading, loadError, reload } = useDelivery();
   const palette = usePalette();
 
-  const { trips, loading: tripsLoading } = useTrips();
-  const active = activeTrips(trips);
-  const past = pastTrips(trips);
-  const shown = filter === 'Active' ? active : filter === 'Past' ? past : [];
+  const { trips } = useTrips();
 
+  const parcel = useParcel();
   return (
     <Page>
       <Header title="Activity" back={false} />
@@ -56,17 +64,17 @@ export default function ActivityScreen() {
                 className={`text-sm font-medium ${filter === label ? 'text-primary' : 'text-muted-foreground'}`}
               >
                 {label}
-                {label === 'Saved' && requests.length > 0
-                  ? ` (${requests.length})`
-                  : ''}
-                {label === 'Active' && active.length > 0
-                  ? ` (${active.length})`
+                {label === 'Saved' && requests.length + parcel.ids.length > 0
+                  ? ` (${requests.length + parcel.ids.length})`
                   : ''}
               </Text>
             </Pressable>
           ))}
         </View>
-        {loading || tripsLoading ? (
+        {filter === 'Saved' && <ParcelActivity />}
+        {filter !== 'Saved' ? (
+          <TripActivity past={filter === 'Past'} />
+        ) : loading ? (
           <View className="items-center gap-4 py-16">
             <ActivityIndicator color={palette.primary} />
             <Text className="text-sm text-muted-foreground">
@@ -81,17 +89,7 @@ export default function ActivityScreen() {
           >
             <Button label="Try again" onPress={() => void reload()} />
           </EmptyState>
-        ) : filter !== 'Saved' && shown.length > 0 ? (
-          <View className="gap-3">
-            {shown.map((trip) => (
-              <TripCard
-                key={trip.requestId}
-                trip={trip}
-                request={requests.find((entry) => entry.id === trip.requestId)}
-              />
-            ))}
-          </View>
-        ) : filter === 'Saved' && requests.length > 0 ? (
+        ) : requests.length > 0 ? (
           <View className="gap-3">
             <Text className="mb-1 text-xs leading-5 text-muted-foreground">
               Previews are saved on this device. They are not live bookings.
@@ -170,23 +168,10 @@ export default function ActivityScreen() {
               );
             })}
           </View>
-        ) : (
+        ) : parcel.ids.length ? null : (
           <EmptyState
-            icon={filter === 'Past' ? 'clock' : 'parcel'}
-            title={
-              filter === 'Saved'
-                ? 'Your next delivery starts here'
-                : filter === 'Active'
-                  ? 'Nothing on the move yet'
-                  : 'A fresh start'
-            }
-            description={
-              filter === 'Saved'
-                ? 'Choose a service and prepare your first request. You can revisit the details here.'
-                : filter === 'Active'
-                  ? 'Deliveries you have paid for appear here while they are on the move. Saved previews stay in the Saved tab.'
-                  : 'Your completed deliveries will appear here, with your rating and tip.'
-            }
+            title="Your next delivery starts here"
+            description="Choose a service and prepare your first request. You can revisit the details here."
           >
             <Button
               label="Explore services"

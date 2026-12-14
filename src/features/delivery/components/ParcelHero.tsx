@@ -134,7 +134,7 @@ export function ParcelHero() {
             accessibilityRole="button"
             accessibilityLabel="Send a parcel"
             onPress={() =>
-              router.navigate({
+              router.push({
                 pathname: '/delivery/[service]',
                 params: { service: 'parcel', direction: 'send' },
               })
