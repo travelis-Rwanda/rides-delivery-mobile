@@ -2,85 +2,148 @@
 
 Expo mobile app using NativeWind 4 and Tailwind CSS 3.
 
-## Customer delivery UI
+## Run locally
 
-Routes live under `src/app/` and use Expo Router. Discover offers parcel,
-restaurant, shop, and cargo services. Food and Shops open searchable business
-directories, followed by a business menu/catalogue, basket, delivery details,
-shared order review, and preview confirmation. Parcel and Cargo open their request
-forms directly. Activity shows locally saved previews and the signed-in
-account's booked and completed trips. Help includes accessible expandable FAQs.
+The app uses Expo SDK 58, React Native, TypeScript, Expo Router, NativeWind 4,
+Tailwind CSS 3, and TanStack Query 5. API requests use the authenticated fetch
+helpers in `src/features/auth/`; Axios is not used.
 
-Delivery creation uses a preview with sample catalogue prices and estimates.
-Saved previews use AsyncStorage on the current device. Merchant catalogues,
-collection-point availability, quotes, booking, and payments still require API
-integration.
+```sh
+npm ci
+cp .env.example .env.local
+npm start
+```
 
-### Connect sign-in to the delivery backend
+Set the frontend API URL in `.env.local`:
 
-Start the delivery backend with `DATABASE_URL` and `JWT_SECRET` configured, its
-Prisma client generated, and its migrations applied. In `client-app/.env.local`,
-set `EXPO_PUBLIC_RIDES_API_URL` to the backend URL and restart Expo. Use
-`http://localhost:3000` for local web development or an address reachable from
-your emulator or device. Use HTTPS for deployed builds.
+```dotenv
+EXPO_PUBLIC_RIDES_API_URL=https://rides-delivery-backend.onrender.com/api
+```
 
-The app opens to **Sign in** until a delivery backend account is authenticated.
-TanStack Query calls `POST /api/auth/login` and reads the profile from
-`GET /api/auth/me`. Android and iOS save the token in SecureStore. Web keeps the
-session in memory until the page reloads. Authenticated requests attach the
-bearer token through the session provider. Sign-out clears the session and its
-cached API data.
+Use `npm run android`, `npm run ios`, or `npm run web` to open a specific platform.
+Restart Expo with `npm start -- --clear` after changing environment variables.
+`EXPO_PUBLIC_*` values are included in the app bundle: never put passwords, API
+secrets, database credentials, or signing secrets in them. The deployed contract
+is available in [Swagger](https://rides-delivery-backend.onrender.com/api-docs/).
 
-The Active and Past tabs in Activity use `GET /api/trips` for the signed-in
-account. The Saved tab and the delivery creation flows still use local previews.
+## Authentication and shared Profile
 
-Shared controls are in `src/components/ui/`; delivery types, validation,
-illustrative data, storage, and vector scenes are in `src/features/delivery/`.
-Service IDs and stored data are validated before use. Save failures remain
-visible and do not produce a successful confirmation.
+The app opens to Sign in until a backend account is authenticated. TanStack Query
+handles sign-in and profile data through `POST /api/auth/login` and
+`GET /api/auth/me`. Native sessions use Expo SecureStore and are associated with
+the API URL. Web sessions remain in memory and end on page reload. Requests attach
+the bearer token through `AuthProvider`; logout clears the session and its cached
+API data. Backend test credentials are managed separately and must not be added
+to this README or committed to the frontend.
+
+The shared bottom navigation contains **Home**, **Activity**, **Help**, and
+**Profile**. Profile replaces the former Home-header Account button. Its reusable
+screen lives in `src/features/profile/ProfileScreen.tsx`; `/account` redirects
+to `/profile` for older links. Profile includes account details, editing, map or
+current-location address selection, password changes, and a destructive logout
+confirmation dialog. Driver accounts also have an availability control.
+
+## Customer Send Parcel integration
+
+New customer Send Parcel requests use the backend. Receive Parcel, Cargo,
+Restaurant, Shop, and merchant workspace features still include local previews;
+they are separate from this integrated flow.
+
+1. Complete the parcel form and review the pickup, destination, contacts, size,
+   packaging, priority, and notes. The review submits `POST /api/delivery-requests`.
+2. Start driver matching through `POST /api/delivery-requests/{id}/negotiation`.
+   The server owns minimum fares, eligible drivers, assignment, and opening offers.
+3. Read the current negotiation, submit counteroffers, or accept the driver's
+   offer. TanStack Query polls while negotiation is active. The UI respects the
+   server's current turn, expiry, minimum fare, and three-message limit per side.
+4. Accepting an offer locks the fare and opens payment. MTN Mobile Money and
+   Airtel Money requests submit only the method and phone number; the backend
+   computes the total. Packaging is shown as an estimate before submission
+   because the API has no quote endpoint. The payment screen shows the returned
+   total, polls status, supports cancellation/retry, and displays confirmed
+   payment details. The app never asks for a Mobile Money PIN or submits its own
+   payment approval.
+5. After the backend confirms payment, it creates the trip. Activity and delivery
+   details show its actual progress. The assigned driver reports pickup and
+   delivery; delivery requires a proof photo. The customer can confirm pickup,
+   confirm completion after delivery, and submit one driver rating.
+
+Create, offer, and payment mutations are not automatically retried. Fresh reads,
+duplicate-tap guards, and recovery reads protect against stale screens and lost
+responses. An uncertain payment request is recorded locally by API/account/request
+so reopening the app does not automatically submit another payment.
+
+### Activity and delivery details
+
+Customer Activity opens on **Active**. **Active** and **Past** use
+`GET /api/trips?role=customer` and work across devices. Cards open request/contact
+details, a delivery timeline, payment receipt, and authenticated proof-photo
+viewing. Status reads refresh on focus, app foregrounding, and polling; customer
+confirmation/rating actions refresh the relevant history caches.
+
+**Requests** lists backend requests using references saved for the current API
+and account on this device. A request-reference lookup supports opening another
+owned request and remembering its shortcut. These are real backend requests,
+not saved preview plans. The saved-on-device plans section has been removed from
+customer Activity.
+
+The backend currently has no account-wide list endpoint for unpaid
+`/delivery-requests`. Requests created on another device need their reference
+until that endpoint exists. Do not substitute legacy `/api/deliveries` IDs:
+that API uses a different model from the parcel flow.
+
+### Testing the customer flow
+
+Use an authenticated customer and an eligible, active, available backend driver.
+Vehicle capability controls eligibility; a Hilux can carry a small parcel. The
+server ranks eligible drivers, so a particular test driver is not guaranteed
+when other drivers are available. Coordinates are needed for realistic nearest-
+driver testing. Customer and driver web sessions can run in separate browser
+contexts; API/device storage is isolated by signed-in account where applicable.
+
+Create a request, find a driver, negotiate or accept, then open payment. Check
+pending/failed/cancelled/confirmed status in the app; inspecting the database is
+not necessary. Once payment is confirmed, open Activity → Active and its details.
+Advance the assigned driver's trip through on-the-way, in-transit, and delivered
+with proof, then confirm completion as the customer and check Activity → Past.
+The driver frontend is the next integration stage; until connected, those driver
+actions require the documented authenticated API endpoints.
+
+The checked backend defaults to a mock Mobile Money adapter. Its live provider
+adapter is unfinished: frontend payment confirmation is not evidence of a real
+charge in mock mode. Live payment-provider work belongs to the backend team.
+Ownership/stale-offer backend fixes prepared earlier also need that team's review
+and deployment. Request editing/cancellation and restarting a search with no
+available drivers need suitable endpoints. Local browser/database tests and Expo
+exports do not replace a complete deployed end-to-end test.
+
+## Other service previews
 
 Business browsing lives in `src/features/merchants/`, with routes at
-`/browse/[service]` and `/merchant/[id]`. Six fictional businesses demonstrate
-search, categories, empty results, image cards, product search, quantity controls,
-and separate in-memory baskets. Checkout saves the selected merchant ID and
-validates that all items belong to that business. Older saved previews without a
-merchant ID continue using their original sample catalogue. Merchant IDs, prices,
-and products currently come from `catalog.ts`; no live merchant API is configured.
-Nine stock photos are bundled locally for Expo Go and offline display, with
-source/usage notes in `assets/catalog/README.md`. The design uses native controls,
-Stolzl, and the existing Rides palette, with photo-led cards inspired by shadcn.
+`/browse/[service]` and `/merchant/[id]`. Fictional businesses demonstrate search,
+categories, menus/catalogues, quantity controls, baskets, delivery details, and
+preview confirmation. Merchant IDs and prices come from the local catalogue;
+there is no live merchant integration yet. Other service previews use the local
+`DeliveryProvider` and must not be presented as paid backend parcel trips.
+Bundled catalogue-photo sources are documented in `assets/catalog/README.md`.
 
-The bottom navigation uses `src/components/navigation/AnimatedTabBar.tsx`.
-Inactive tabs show their icons; the selected tab lifts its icon and reveals its
-Stolzl label underneath, inside a sliding pill. Equal-width slots keep touch
-targets in place, and the bar grows with the system font scale (up to 1.5×).
-Labels stay at their final size and fade/translate into place with a 260ms easing
-curve; only the icons receive press scaling. Reanimated springs drive the
-sliding highlight and touch feedback,
-respecting the device's reduced-motion preference. Tab press/long-press events,
-accessible names and selection state, and safe-area spacing remain connected to
-Expo Router.
+## Shared UI and navigation
 
-Home cards use `ScrollPressable` inside `PageScroll`: a gesture is cancelled after
-10 points of movement or any intervening scroll, and a touch that stops momentum
-cannot open a card. Normal taps and keyboard activation remain available; press
-feedback waits 100ms and uses a subtle opacity change. Home navigation reuses
-existing routes. The three tab scenes stay mounted and attached with no scene
-animation, while the tab bar itself remains animated. The navigation theme uses
-the same palette as the pages so transitions do not expose a different backdrop.
-The native window background is also set through Expo SystemUI at module startup
-and updated when the theme changes. Root, safe-area, scrolling, and footer views
-have explicit backgrounds from their first render. Android stack screens slide
-horizontally instead of using the default fade through the native window. These
-runtime changes work in Expo Go with the already-installed `expo-system-ui`.
+Shared controls are in `src/components/ui/`; parcel API models and hooks are in
+`src/features/parcel/`. Routes live under `src/app/` and use Expo Router.
+`AnimatedTabBar` provides equal-width touch targets, accessible selection state,
+safe-area spacing, and a reduced-motion-aware Reanimated indicator. Its four tab
+scenes retain their views between tab changes. Profile content is shared rather
+than duplicated for individual workspaces.
 
-Delivery forms use `<Page avoidKeyboard>` so their safe area, scroll content, and
-footer stay above the keyboard on both Android and iOS. `PageScroll` registers
-the focused `Field`, then remeasures it after focus, keyboard appearance, or a
-viewport change and scrolls only as far as needed to reveal it above the footer.
-Scrolling keeps the keyboard open and preserves input focus; taps on form
-controls remain available while editing. This uses
-built-in React Native APIs and works in Expo Go.
+Home cards use `ScrollPressable` inside `PageScroll` to avoid opening a card after
+a scroll gesture. Explicit page, safe-area, and window backgrounds follow the
+system theme. Expo SystemUI sets the native window background; Android stack
+screens slide horizontally.
+
+Forms use `<Page avoidKeyboard>` and `PageScroll` to reveal the focused field
+above the keyboard and footer. Scrolling preserves focus and controls remain
+usable while editing. These controls use installed Expo/React Native modules.
 
 ## Address search and route previews
 
@@ -90,8 +153,8 @@ side of a parcel trip can start with the phone’s current location. Sample
 restaurant and shop pickups use their assigned Kigali pins. Routes load automatically once both stops have pins, showing road distance and
 estimated driving time. Pan or zoom the larger map to inspect the route. Typing a replacement address clears the old pin and route.
 Addresses can still be entered manually, and saved requests can store the pins
-and route alongside their existing details. The route does not change the
-illustrative fare.
+and route alongside their existing details. For integrated Send Parcel requests, the backend calculates the fare using the
+submitted route metrics; local previews retain illustrative estimates.
 
 The preview uses [Photon](https://github.com/komoot/photon) for address search
 as you type and nearby suggestions, and
