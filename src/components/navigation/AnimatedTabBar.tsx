@@ -23,6 +23,7 @@ const ICONS: Record<string, IconName> = {
   index: 'home',
   activity: 'activity',
   help: 'help',
+  profile: 'user',
 };
 const GAP = 6;
 const LABEL_LINE_HEIGHT = 18;

@@ -32,15 +32,6 @@ export default function DiscoverScreen() {
           <View className="flex-row items-center gap-2">
             <ScrollPressable
               accessibilityRole="button"
-              onPress={() => router.navigate('/account')}
-              className="min-h-11 justify-center rounded-full bg-card px-4"
-            >
-              <Text className="text-[12px] font-medium text-foreground">
-                Account
-              </Text>
-            </ScrollPressable>
-            <ScrollPressable
-              accessibilityRole="button"
               accessibilityLabel="Delivery help"
               onPress={() => router.navigate('/help')}
               className="h-11 w-11 items-center justify-center rounded-full bg-card"
