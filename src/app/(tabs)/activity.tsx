@@ -18,6 +18,8 @@ import { BookingStatus } from '../../features/shop-workspace/bookingUI';
 import { useTrips } from '../../features/trips/TripProvider';
 import { tripStatusLabels } from '../../features/trips/trip';
 import { usePalette } from '../../hooks/usePalette';
+import { ParcelActivity } from '../../features/parcel/ParcelActivity';
+import { useParcel } from '../../features/parcel/ParcelProvider';
 
 export default function ActivityScreen() {
   const [filter, setFilter] = useState<'Saved' | 'Active' | 'Past'>('Saved');
@@ -26,6 +28,7 @@ export default function ActivityScreen() {
 
   const { trips } = useTrips();
 
+  const parcel = useParcel();
   return (
     <Page>
       <Header title="Activity" back={false} />
@@ -52,13 +55,14 @@ export default function ActivityScreen() {
                 className={`text-sm font-medium ${filter === label ? 'text-primary' : 'text-muted-foreground'}`}
               >
                 {label}
-                {label === 'Saved' && requests.length > 0
-                  ? ` (${requests.length})`
+                {label === 'Saved' && requests.length + parcel.ids.length > 0
+                  ? ` (${requests.length + parcel.ids.length})`
                   : ''}
               </Text>
             </Pressable>
           ))}
         </View>
+        {filter === 'Saved' && <ParcelActivity />}
         {filter !== 'Saved' ? (
           <TripActivity past={filter === 'Past'} />
         ) : loading ? (
@@ -155,7 +159,7 @@ export default function ActivityScreen() {
               );
             })}
           </View>
-        ) : (
+        ) : parcel.ids.length ? null : (
           <EmptyState
             title="Your next delivery starts here"
             description="Choose a service and prepare your first request. You can revisit the details here."

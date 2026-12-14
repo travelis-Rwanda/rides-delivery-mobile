@@ -163,7 +163,15 @@ async function request(
             ? 'This account is unavailable.'
             : response.status === 429
               ? 'Too many attempts. Wait a moment and try again.'
-              : 'The account service is unavailable. Try again.';
+              : !path.startsWith('/auth/') &&
+                  [400, 403, 404, 409, 422].includes(response.status) &&
+                  isObject(failure) &&
+                  isObject(failure.error) &&
+                  typeof failure.error.message === 'string'
+                ? failure.error.message.slice(0, 300)
+                : path.startsWith('/auth/')
+                  ? 'The account service is unavailable. Try again.'
+                  : 'The delivery service is unavailable. Try again.';
       throw new AuthApiError(
         response.status,
         profileMessages[code ?? ''] ?? message,
@@ -178,7 +186,9 @@ async function request(
   } catch (error) {
     if (error instanceof TypeError || controller.signal.aborted)
       throw new Error(
-        'Could not reach the sign-in service. Check your connection and try again.',
+        path.startsWith('/auth/')
+          ? 'Could not reach the sign-in service. Check your connection and try again.'
+          : 'Could not reach the delivery service. Check your connection and try again.',
       );
     throw error;
   } finally {
@@ -289,6 +299,22 @@ export function getAuthenticated(
     { headers: { Authorization: `Bearer ${token}` } },
     signal,
   );
+}
+
+export function postAuthenticated(
+  base: string,
+  token: string,
+  path: `/${string}`,
+  body?: unknown,
+) {
+  return request(base, path, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 }
 
 export function isExpiredSession(error: unknown) {

@@ -19,6 +19,7 @@ import { PaymentProvider } from '../features/payments/PaymentProvider';
 import { ShopWorkspaceProvider } from '../features/shop-workspace/ShopWorkspaceProvider';
 import { TripProvider } from '../features/trips/TripProvider';
 import { usePalette } from '../hooks/usePalette';
+import { ParcelProvider } from '../features/parcel/ParcelProvider';
 
 void SplashScreen.preventAutoHideAsync();
 // Set Android's window/decor background before any screen can transition.
@@ -84,20 +85,22 @@ export default function RootLayout() {
       >
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <DeliveryProvider>
-              <NegotiationProvider>
-                <PaymentProvider>
-                  <TripProvider>
-                    <ShopWorkspaceProvider>
-                      <MerchantCartProvider>
-                        <StatusBar style="auto" />
-                        <AppStack />
-                      </MerchantCartProvider>
-                    </ShopWorkspaceProvider>
-                  </TripProvider>
-                </PaymentProvider>
-              </NegotiationProvider>
-            </DeliveryProvider>
+            <ParcelProvider>
+              <DeliveryProvider>
+                <NegotiationProvider>
+                  <PaymentProvider>
+                    <TripProvider>
+                      <ShopWorkspaceProvider>
+                        <MerchantCartProvider>
+                          <StatusBar style="auto" />
+                          <AppStack />
+                        </MerchantCartProvider>
+                      </ShopWorkspaceProvider>
+                    </TripProvider>
+                  </PaymentProvider>
+                </NegotiationProvider>
+              </DeliveryProvider>
+            </ParcelProvider>
           </AuthProvider>
         </QueryClientProvider>
       </ThemeProvider>
@@ -120,6 +123,8 @@ function AppStack() {
       <Stack.Protected guard={signedIn} redirectTo="login">
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="account" />
+        <Stack.Screen name="parcel/review" />
+        <Stack.Screen name="parcel/[id]" />
         <Stack.Screen name="change-password" />
         <Stack.Screen name="browse/[service]" />
         <Stack.Screen name="confirmed/[id]" />

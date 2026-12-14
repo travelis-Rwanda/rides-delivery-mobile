@@ -14,6 +14,7 @@ import {
   authApiBase,
   getAccount,
   getAuthenticated,
+  postAuthenticated,
   isExpiredSession,
   signInWithPassword,
   updateAccount,
@@ -40,6 +41,7 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   retry: () => void;
   get: (path: `/${string}`, signal?: AbortSignal) => Promise<unknown>;
+  post: (path: `/${string}`, body?: unknown) => Promise<unknown>;
   updateProfile: (changes: ProfileChanges) => Promise<void>;
   changePassword: (
     currentPassword: string,
@@ -143,7 +145,38 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!apiBase || !credential || current.current !== credential)
         throw new Error('Sign in to continue.');
       try {
-        return await getAuthenticated(apiBase, credential.token, path, signal);
+        const result = await getAuthenticated(
+          apiBase,
+          credential.token,
+          path,
+          signal,
+        );
+        if (current.current !== credential)
+          throw new Error('Your session changed. Sign in to continue.');
+        return result;
+      } catch (error) {
+        if (error instanceof AuthApiError && error.status === 401)
+          await endSession(credential, true);
+        throw error;
+      }
+    },
+    [credential, endSession],
+  );
+
+  const post = useCallback(
+    async (path: `/${string}`, body?: unknown) => {
+      if (!apiBase || !credential || current.current !== credential)
+        throw new Error('Sign in to continue.');
+      try {
+        const result = await postAuthenticated(
+          apiBase,
+          credential.token,
+          path,
+          body,
+        );
+        if (current.current !== credential)
+          throw new Error('Your session changed. Sign in to continue.');
+        return result;
       } catch (error) {
         if (error instanceof AuthApiError && error.status === 401)
           await endSession(credential, true);
@@ -275,6 +308,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         signOut: () => endSession(current.current),
         retry,
         get,
+        post,
         updateProfile,
         changePassword,
         toggleAvailability,
