@@ -5,6 +5,16 @@ import { isCoordinate } from '../maps/places';
 import { suggestedVehicle } from '../negotiation/selection';
 
 export type ParcelJob = DeliveryRequest & { customerId: string };
+export type ParcelOffer = {
+  id: string;
+  driverId: string;
+  by: 'customer' | 'driver';
+  amount: number;
+  status: 'pending' | 'accepted' | 'countered' | 'declined' | 'expired';
+  createdAt: string;
+  expiresAt: string | null;
+  carriedFrom: string | null;
+};
 export type ParcelMatching = {
   id: string;
   requestId: string;
@@ -16,16 +26,10 @@ export type ParcelMatching = {
     currentDriverId: string | null;
     triedDriverIds: string[];
   };
-  offers: {
-    id: string;
-    driverId: string;
-    by: 'customer' | 'driver';
-    amount: number;
-    status: string;
-    createdAt: string;
-    expiresAt: string | null;
-  }[];
+  messageCounts: { customer: number; driver: number };
+  offers: ParcelOffer[];
   lockedFare: number | null;
+  lockedOfferId: string | null;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,7 +42,7 @@ const date = (v: unknown): v is string =>
 const text = (v: unknown, max = 300): v is string =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const money = (v: unknown): v is number =>
-  Number.isSafeInteger(v) && Number(v) >= 0;
+  Number.isSafeInteger(v) && Number(v) > 0 && Number(v) <= 2147483647;
 
 export function parcelErrors(draft: DeliveryRequest) {
   const errors = validateRequest(draft);
@@ -192,31 +196,36 @@ export function parseMatching(
     (value.lockedFare !== null && !money(value.lockedFare))
   )
     throw fail();
-  const offers = value.offers.map((offer) => {
-    if (
-      !object(offer) ||
-      !isParcelId(offer.id) ||
-      !isParcelId(offer.driverId) ||
-      !['customer', 'driver'].includes(String(offer.by)) ||
-      !money(offer.amount) ||
-      !['pending', 'accepted', 'countered', 'declined', 'expired'].includes(
-        String(offer.status),
-      ) ||
-      !date(offer.createdAt) ||
-      (offer.expiresAt !== null && !date(offer.expiresAt))
-    )
-      throw fail();
-    return {
-      id: offer.id,
-      driverId: offer.driverId,
-      by: offer.by as 'customer' | 'driver',
-      amount: offer.amount,
-      status: String(offer.status),
-      createdAt: offer.createdAt,
-      expiresAt: offer.expiresAt as string | null,
-    };
-  });
-  if (value.status === 'locked' && !money(value.lockedFare)) throw fail();
+  if (
+    !object(value.messageCounts) ||
+    ![value.messageCounts.customer, value.messageCounts.driver].every(
+      (count) =>
+        Number.isInteger(count) && Number(count) >= 0 && Number(count) <= 3,
+    ) ||
+    (value.lockedOfferId !== null && !isParcelId(value.lockedOfferId))
+  )
+    throw fail();
+  const offers = value.offers.map(parseParcelOffer);
+  if (new Set(offers.map((offer) => offer.id)).size !== offers.length)
+    throw fail();
+  if (
+    value.status === 'locked' &&
+    (!money(value.lockedFare) ||
+      !isParcelId(value.lockedOfferId) ||
+      !offers.some(
+        (offer) =>
+          offer.id === value.lockedOfferId &&
+          offer.status === 'accepted' &&
+          offer.amount === value.lockedFare,
+      ))
+  )
+    throw fail();
+  if (
+    value.status === 'open' &&
+    (value.lockedFare !== null || value.lockedOfferId !== null)
+  )
+    throw fail();
+
   return {
     id: value.id,
     requestId,
@@ -229,6 +238,11 @@ export function parseMatching(
       triedDriverIds: a.triedDriverIds,
     },
     lockedFare: value.lockedFare as number | null,
+    lockedOfferId: value.lockedOfferId as string | null,
+    messageCounts: {
+      customer: value.messageCounts.customer as number,
+      driver: value.messageCounts.driver as number,
+    },
     offers,
   };
 }
@@ -240,4 +254,31 @@ export function uncertainCreation(error: unknown) {
     error.status < 500 &&
     error.status !== 408
   );
+}
+
+export function parseParcelOffer(offer: unknown): ParcelOffer {
+  if (
+    !object(offer) ||
+    !isParcelId(offer.id) ||
+    !isParcelId(offer.driverId) ||
+    !['customer', 'driver'].includes(String(offer.by)) ||
+    !money(offer.amount) ||
+    !['pending', 'accepted', 'countered', 'declined', 'expired'].includes(
+      String(offer.status),
+    ) ||
+    !date(offer.createdAt) ||
+    (offer.expiresAt !== null && !date(offer.expiresAt)) ||
+    (offer.carriedFrom != null && !isParcelId(offer.carriedFrom))
+  )
+    throw new Error('The parcel service returned an unexpected offer.');
+  return {
+    id: offer.id,
+    driverId: offer.driverId,
+    by: offer.by as ParcelOffer['by'],
+    amount: offer.amount,
+    status: offer.status as ParcelOffer['status'],
+    createdAt: offer.createdAt,
+    expiresAt: offer.expiresAt as string | null,
+    carriedFrom: (offer.carriedFrom as string | null) ?? null,
+  };
 }

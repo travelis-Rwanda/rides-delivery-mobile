@@ -68,6 +68,8 @@ const matching = {
     triedDriverIds: [],
   },
   lockedFare: null,
+  lockedOfferId: null,
+  messageCounts: { customer: 0, driver: 1 },
   offers: [],
 };
 
