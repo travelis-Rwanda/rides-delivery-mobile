@@ -125,6 +125,7 @@ function AppStack() {
         <Stack.Screen name="account" />
         <Stack.Screen name="parcel/review" />
         <Stack.Screen name="parcel/[id]" />
+        <Stack.Screen name="parcel/payment/[id]" />
         <Stack.Screen name="change-password" />
         <Stack.Screen name="browse/[service]" />
         <Stack.Screen name="confirmed/[id]" />

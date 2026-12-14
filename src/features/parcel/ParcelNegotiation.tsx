@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -210,6 +211,15 @@ export function ParcelNegotiation({ request }: { request: ParcelJob }) {
                   ? ' Packaging fees are separate from this agreed fare.'
                   : ''}
               </Text>
+              <Button
+                label="Continue to payment"
+                onPress={() =>
+                  router.push({
+                    pathname: '/parcel/payment/[id]',
+                    params: { id: request.id },
+                  })
+                }
+              />
             </>
           ) : !data.assignment.currentDriverId ? (
             <Text className="text-xs leading-5 text-muted-foreground">
@@ -404,9 +414,13 @@ export function ParcelNegotiation({ request }: { request: ParcelJob }) {
                   disabled={!!changed || search.isError || !!barrier}
                   onPress={() => {
                     if (!busy)
-                      submit({ kind: 'accept', offerId: accepting.id }, () =>
-                        setAccepting(null),
-                      );
+                      submit({ kind: 'accept', offerId: accepting.id }, () => {
+                        setAccepting(null);
+                        router.push({
+                          pathname: '/parcel/payment/[id]',
+                          params: { id: request.id },
+                        });
+                      });
                   }}
                   icon="check"
                 />
