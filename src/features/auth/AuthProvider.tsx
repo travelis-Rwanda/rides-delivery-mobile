@@ -49,7 +49,7 @@ type AuthContextValue = {
     currentPassword: string,
     newPassword: string,
   ) => Promise<void>;
-  toggleAvailability: () => Promise<void>;
+  toggleAvailability: (available?: boolean) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -280,11 +280,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     );
   }
 
-  function toggleAvailability() {
-    return accountMutation(async (token) => ({
-      ...profile.data!,
-      isAvailable: await toggleAccountAvailability(apiBase!, token),
-    }));
+  function toggleAvailability(available?: boolean) {
+    return accountMutation(async (token) => {
+      // The API toggles rather than setting a value. Read first so a retry or
+      // another screen's update cannot turn an already-unavailable driver on.
+      const latest = await getAccount(apiBase!, token);
+      if (current.current?.token !== token)
+        throw new Error('Your session changed. Sign in to continue.');
+      if (available !== undefined && latest.isAvailable === available)
+        return latest;
+      const isAvailable = await toggleAccountAvailability(apiBase!, token);
+      if (available !== undefined && isAvailable !== available)
+        throw new Error(
+          'Your availability changed while updating. Check your status and try again.',
+        );
+      return { ...latest, isAvailable };
+    });
   }
 
   async function signIn(login: string, password: string) {

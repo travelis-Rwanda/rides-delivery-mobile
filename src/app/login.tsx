@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
@@ -22,6 +23,7 @@ import { KeyboardScroll } from '../components/ui/KeyboardScroll';
 import { Button, Field } from '../components/ui/primitives';
 import { Text } from '../components/ui/Text';
 import { useAuth } from '../features/auth/AuthProvider';
+import { workspaceHome } from '../features/auth/routing';
 import { usePalette } from '../hooks/usePalette';
 
 const deliveryMap = require('../../assets/brand/sign-in-map.png');
@@ -41,6 +43,8 @@ export default function LoginScreen() {
   const [viewportHeight, setViewportHeight] = useState(0);
   const [sheetHeight, setSheetHeight] = useState(0);
   const [brandHeight, setBrandHeight] = useState(42);
+  if (state.status === 'signedIn')
+    return <Redirect href={workspaceHome(state.account.role)} />;
 
   const ready = state.status === 'signedOut';
   const checking = state.status === 'loading';
