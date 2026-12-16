@@ -106,8 +106,8 @@ pending/failed/cancelled/confirmed status in the app; inspecting the database is
 not necessary. Once payment is confirmed, open Activity → Active and its details.
 Advance the assigned driver's trip through on-the-way, in-transit, and delivered
 with proof, then confirm completion as the customer and check Activity → Past.
-The driver frontend is the next integration stage; until connected, those driver
-actions require the documented authenticated API endpoints.
+Sign in as the assigned driver in a separate browser context to respond to the
+customer’s offer and advance the paid delivery from the driver workspace.
 
 The checked backend defaults to a mock Mobile Money adapter. Its live provider
 adapter is unfinished: frontend payment confirmation is not evidence of a real
@@ -116,6 +116,40 @@ Ownership/stale-offer backend fixes prepared earlier also need that team's revie
 and deployment. Request editing/cancellation and restarting a search with no
 available drivers need suitable endpoints. Local browser/database tests and Expo
 exports do not replace a complete deployed end-to-end test.
+
+## Driver workspace integration
+
+Authentication uses the backend account role. Drivers are routed to
+`/driver-workspace`; other roles keep the customer home. Driver routes are
+protected from non-driver accounts, and the driver entry has been removed from
+Help/FAQ. The workspace has Jobs, Deliveries, and the shared Profile tab. It uses
+the authenticated driver ID throughout; the mock driver selector is removed.
+
+- Jobs reads `/api/drivers/me/jobs`. These are summaries, so job details fetch the
+  full negotiation before enabling offer actions. Drivers can counter, accept,
+  or decline current customer offers within the server's turn/deadline limits.
+- Declining releases the assignment to the next eligible driver. Fresh reads and
+  assignment checks prevent responding through an outdated screen. Mutations
+  never automatically replay a POST after a lost response.
+- Deliveries reads `/api/trips?role=driver`. A trip must exist before driving and
+  pickup controls are available; accepting a fare alone does not book a trip.
+  Drivers can mark on-the-way, in-transit, and delivered, with a required image
+  upload up to 5 MB for delivery. Delivery completion remains the customer's
+  action. Proof photos can be viewed through the authenticated API.
+- Customer contact details appear after the trip is booked. Directions open the
+  pickup/delivery coordinates in Maps. The dashboard shows backend earnings for
+  completed deliveries and the driver's availability control.
+- Profile is shared with the customer workspace and retains password changes,
+  address editing, availability, and the logout dialog. `/account` resolves to
+  the current role's Profile tab.
+
+The driver must already have an eligible vehicle capability configured through
+`POST /api/drivers/me/capability`; there is no read endpoint for those settings.
+This first driver integration supports customer Send Parcel jobs. Other service
+flows, live provider processing, live GPS tracking, and backend authorization
+fixes still need their respective work. Browser checks use isolated local data;
+no test should mark a deployed user's parcel picked up or delivered without
+explicit authorization.
 
 ## Other service previews
 

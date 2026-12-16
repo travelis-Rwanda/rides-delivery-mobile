@@ -35,6 +35,7 @@ import {
   profileErrors,
 } from './model';
 import { usePalette } from '../../hooks/usePalette';
+import { DriverUnavailableDialog } from '../driver-workspace/DriverUnavailableDialog';
 
 const categoryIcons: Record<(typeof categories)[number], IconName> = {
   Parcel: 'parcel',
@@ -66,6 +67,7 @@ function ProfileContent({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [unavailableOpen, setUnavailableOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const save = useMutation({
     mutationFn: updateProfile,
@@ -76,8 +78,10 @@ function ProfileContent({
     },
   });
   const availability = useMutation({
-    mutationFn: toggleAvailability,
+    mutationFn: (available: boolean) => toggleAvailability(available),
     retry: false,
+    networkMode: 'always',
+    onSuccess: () => setUnavailableOpen(false),
   });
   const busy = save.isPending || availability.isPending;
   const role = account.role.charAt(0).toUpperCase() + account.role.slice(1);
@@ -418,7 +422,11 @@ function ProfileContent({
                       secondary
                       loading={availability.isPending}
                       disabled={save.isPending}
-                      onPress={() => availability.mutate()}
+                      onPress={() => {
+                        availability.reset();
+                        if (account.isAvailable) setUnavailableOpen(true);
+                        else availability.mutate(true);
+                      }}
                       icon={null}
                     />
                   </View>
@@ -524,6 +532,14 @@ function ProfileContent({
         </Footer>
       )}
       {logoutOpen && <LogoutDialog onClose={() => setLogoutOpen(false)} />}
+      {unavailableOpen && (
+        <DriverUnavailableDialog
+          busy={availability.isPending}
+          error={availability.error?.message}
+          onClose={() => setUnavailableOpen(false)}
+          onConfirm={() => availability.mutateAsync(false)}
+        />
+      )}
     </Page>
   );
 }

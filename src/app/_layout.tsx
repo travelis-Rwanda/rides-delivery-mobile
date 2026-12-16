@@ -112,6 +112,7 @@ function AppStack() {
   const { state } = useAuth();
   const palette = usePalette();
   const signedIn = state.status === 'signedIn';
+  const driver = state.status === 'signedIn' && state.account.role === 'driver';
   return (
     <Stack
       screenOptions={{
@@ -121,7 +122,12 @@ function AppStack() {
       }}
     >
       <Stack.Protected guard={signedIn} redirectTo="login">
-        <Stack.Screen name="(tabs)" />
+        <Stack.Protected guard={!driver} redirectTo="driver-workspace">
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={driver} redirectTo="(tabs)">
+          <Stack.Screen name="driver-workspace" />
+        </Stack.Protected>
         <Stack.Screen name="account" />
         <Stack.Screen name="parcel/review" />
         <Stack.Screen name="parcel/[id]" />
@@ -130,7 +136,6 @@ function AppStack() {
         <Stack.Screen name="browse/[service]" />
         <Stack.Screen name="confirmed/[id]" />
         <Stack.Screen name="delivery/[service]" />
-        <Stack.Screen name="driver-workspace" />
         <Stack.Screen name="merchant/[id]" />
         <Stack.Screen name="negotiate/[id]" />
         <Stack.Screen name="payment/[id]" />
@@ -140,7 +145,10 @@ function AppStack() {
         <Stack.Screen name="shop-workspace" />
         <Stack.Screen name="+not-found" />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
+      <Stack.Protected
+        guard={!signedIn}
+        redirectTo={driver ? 'driver-workspace' : '(tabs)'}
+      >
         <Stack.Screen name="login" />
       </Stack.Protected>
     </Stack>

@@ -361,7 +361,7 @@ export function ParcelPaymentSummary({
   );
 }
 
-function ProofPhoto({ trip }: { trip: ParcelTrip }) {
+export function ProofPhoto({ trip }: { trip: ParcelTrip }) {
   const { state, getProofPhoto } = useAuth();
   const session = state.status === 'signedIn' ? state.sessionId : undefined;
   const [open, setOpen] = useState(false),

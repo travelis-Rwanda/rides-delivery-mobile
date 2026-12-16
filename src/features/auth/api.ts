@@ -339,13 +339,16 @@ export function postAuthenticated(
   path: `/${string}`,
   body?: unknown,
 ) {
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
   return request(base, path, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+      ...(multipart ? {} : { 'Content-Type': 'application/json' }),
     },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined
+      ? {}
+      : { body: multipart ? (body as FormData) : JSON.stringify(body) }),
   });
 }
 
