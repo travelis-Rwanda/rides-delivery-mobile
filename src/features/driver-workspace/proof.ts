@@ -1,4 +1,5 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
+import { proofPhotoFile } from './proofPhotoFile';
 
 const types: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -33,9 +34,8 @@ export function proofPhotoInput(asset: ImagePickerAsset) {
   return { type, name: `proof.${types[type]}` };
 }
 export function proofForm(asset: ImagePickerAsset) {
-  const { type, name } = proofPhotoInput(asset);
+  const { name } = proofPhotoInput(asset);
   const body = new FormData();
-  if (asset.file) body.append('photo', asset.file, name);
-  else body.append('photo', { uri: asset.uri, type, name } as unknown as Blob);
+  body.append('photo', proofPhotoFile(asset), name);
   return body;
 }
